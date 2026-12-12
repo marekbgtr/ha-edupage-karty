@@ -1,0 +1,1 @@
+# ha-edupage-karty
