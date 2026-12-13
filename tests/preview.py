@@ -1,0 +1,52 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import os
+os.chdir(Path(__file__).resolve().parents[1])
+Path('docs').mkdir(exist_ok=True)
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+ page=b.new_page(viewport={'width':960,'height':1000},timezone_id='Europe/Bratislava')
+ page.clock.set_fixed_time('2026-10-05T08:15:00+02:00')
+ page.set_content('<style>body{background:#0b1014;margin:0;padding:14px}main{padding:10px}</style><main></main>')
+ page.add_script_tag(path='ha-edupage-karty.js')
+ page.on('pageerror',lambda e: print(e))
+ page.evaluate("""()=>{
+ const people=['Nina','Filip'].map((name,i)=>({name,entity:'calendar.d'+i+'_timetable',homework:'calendar.d'+i+'_assignments_and_exams',club_names:[{day:1,time:'13:00',name:'Šach'}]}));
+ const states={},events={};
+ people.forEach((p,i)=>{
+ let k='sensor.d'+i+'_';
+ states[k+'timetable_changes']={state:'1',attributes:{date:'2026-10-05',student:{class_names:['4.A']},change_1_class:'4.A',change_1_lesson:2,change_1_title:'Matematika',change_1_action:'Zmena učebne na 12',change_2_title:'Nesprávna trieda',change_2_class:'5.B'}};
+ ['Matematika','Slovenský jazyk','Anglický jazyk','Prírodoveda'].forEach((sub,j)=>states[k+j]={state:'1',attributes:{friendly_name:'[XX] '+sub,grade_1_grade_n:[1,2,1,1,2][j+i],grade_1_title:['Geometria','Diktát','Slovíčka','Rastliny'][j],grade_1_date:'2026-10-0'+(4-j)+' 08:15:00',grade_1_importance:1,grade_1_comment:'Výborne'}})
+ events[p.entity]=[];
+ let names=['SJL','MAT','ANJ','TSV','HUV','Krúžok'];
+ for(let j=0;j<5;j++)for(let n=0;n<6;n++){
+ let day='2026-10-0'+(5+j),time=String(n+8).padStart(2,'0');
+ events[p.entity].push({start:day+'T'+time+':00:00',end:day+'T'+time+':45:00',summary:n===5?(j?'VYV':'Krúžok'):names[(j+n+i)%5],location:'Učebňa 12',description:'Room: Učebňa 12'})
+ }
+ events[p.homework]=['Matematika','Slovenský jazyk','Anglický jazyk'].map((sub,j)=>({start:'2026-10-0'+(6+j),summary:(j===2?'[Exam] ':'[Homework] ')+sub+': '+['Narysuj štvorec so stranou 4 cm.','Prečítaj si príbeh na strane 18.','Zopakuj si názvy dní v týždni.'][j]}))
+ events['calendar.d'+i+'_canteen']=[{start:'2026-10-05',summary:'Lunch',description:'Zeleninová polievka\\nPečené kura s ryžou a šalátom\\nJablko'}]
+ });
+ const h={states,callWS:async q=>{let id=q.target.entity_id;return {response:{[id]:{events:events[id]||[],items:[]}}}}};
+ window.demo=(type)=>{let root=document.querySelector('main');root.textContent='';let card=document.createElement('edupage-'+type);card.setConfig({children:people.map(p=>type==='ulohy'?{name:p.name,entity:p.homework}:p)});root.appendChild(card);card.hass=h};
+ demo('rozvrh')
+ }""")
+ for t in ['rozvrh','znamky','ulohy']:
+  if t!='rozvrh':page.evaluate('demo("'+t+'")')
+  page.locator('section').first.wait_for(timeout=2500)
+  if t=='rozvrh':
+   page.locator('table').first.wait_for(timeout=2500)
+   assert page.get_by_text('Šach',exact=True).count()==2
+   assert 'Nesprávna' not in page.locator('main').first.inner_text()
+   assert page.get_by_text('Suplovanie a zmeny rozvrhu').count()==2
+   assert page.locator('.meal span').first.evaluate('e=>e.offsetLeft>e.previousElementSibling.offsetLeft')
+  if t=='znamky':
+   assert page.locator('summary').count()==8
+   assert page.get_by_text('Geometria',exact=False).count()==2
+  page.locator('main').first.screenshot(path='docs/'+t+'.png')
+  if t=='znamky':
+   page.get_by_text('Podľa predmetu').click();assert page.locator('h3').count()==8
+  for w in [360,800,1024,960]:
+   page.set_viewport_size({'width':w,'height':1000})
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(w,t)
+  print(t,Path('docs/'+t+'.png').stat().st_size)
+ b.close()

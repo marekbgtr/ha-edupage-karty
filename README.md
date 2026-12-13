@@ -1,9 +1,19 @@
-# EduPage karty 0.3.1
-Dve slovenské karty pre Home Assistant v jednom module. Potrebujú už pripojené kalendáre škôl. Údaje sa čítajú z Home Assistanta.
+# EduPage karty pre Home Assistant
 
-## HACS
-V HACS → vlastné repozitáre pridaj URL repozitára ha-edupage-karty ako Dashboard. Stiahni ho. Skontroluj zdroj /hacsfiles/ha-edupage-karty/ha-edupage-karty.js (modul JavaScript). Počas prechodu odstráň zo ZDROJOV odkazy na edupage-ulohy.js a edupage-rozvrh.js, potom znovu načítaj dashboard na všetkých zariadeniach. Staré súbory si nechaj na návrat. Nenačítavaj naraz dve verzie.
-Pri ručnej inštalácii nahraj iba ha-edupage-karty.js do www a pridaj /local/ha-edupage-karty.js?v=0.3.1 ako modul. Pri prechode na HACS odstráň aj tento ručný zdroj.
+**0.4.0 · verzia na testovanie** — slovenské karty pre rozvrh, domáce úlohy a známky. Používajú existujúce entity v Home Assistante. Do kariet nezadávaj prihlasovacie údaje. Všetky náhľady používajú fiktívne údaje.
+
+![Týždenný rozvrh s obedom a suplovaním](docs/rozvrh.png)
+
+## Inštalácia cez HACS
+
+1. Najprv nastav [integráciu EduPage](https://github.com/rine77/homeassistantedupage). V HA otvor **Vývojárske nástroje → Stavy**. Vyhľadaj názov dieťaťa a skopíruj ID kalendárov a senzorov. Dostupnosť údajov závisí od školy a nastavenia integrácie.
+2. V HACS otvor **⋮ → Vlastné repozitáre**. Pridaj `https://github.com/marekbgtr/ha-edupage-karty` v kategórii **Dashboard**.
+3. Vyhľadaj **EduPage karty** a stiahni aktuálnu verziu z vetvy `main`. Pri aktualizácii použi opätovné stiahnutie, ak sa aktualizácia nezobrazí.
+4. V **Nastavenia → Ovládacie panely → ⋮ → Zdroje** over, že je modul JavaScript `/hacsfiles/ha-edupage-karty/ha-edupage-karty.js` načítaný iba raz. Ak zdroje nevidíš, zapni rozšírený režim v profile. Odstráň odkazy na staré samostatné moduly edupage-ulohy.js a edupage-rozvrh.js. Pred zmenou si odlož pôvodný súbor a YAML.
+5. Obnov stránku na každom zariadení. Na skúšobnom dashboarde vyber **Upraviť → Pridať kartu → Manuálne**. Každú ukážku vlož samostatne a uprav ID. Pri chybe „Custom element doesn't exist“ skontroluj zdroj a vyrovnávaciu pamäť prehliadača.
+
+Pri ručnej inštalácii ulož iba súbor `ha-edupage-karty.js` do priečinka `www` v konfigurácii HA a pridaj zdroj `/local/ha-edupage-karty.js?v=0.4.0` ako modul JavaScript. Vyber si jeden spôsob inštalácie. Pri návrate k staršej verzii obnov pôvodný súbor, zdroj a YAML a obnov stránku.
+
 
 ## Rozvrh
 Nahraď príklady svojimi ID. Zopakuj blok dieťaťa pre každé dieťa. Ak entity vynecháš pri ZŠ, rozvrh sa dá vybrať na zariadení. Pole homework zadaj explicitne aj pri prechode zo starej verzie.
@@ -13,10 +23,10 @@ allow_add: true
 children:
   - name: Žiak
     photo: /local/ziak.jpg
-    entity: calendar.ziak_zs
+    entity: calendar.ziak_zs_timetable
     homework: calendar.ziak_ulohy
     canteen: calendar.ziak_canteen
-    zus: calendar.ziak_zus
+    zus: calendar.ziak_zus_timetable
     zus_homework: calendar.ziak_zus_ulohy
     clubs: calendar.ziak_kruzky
 ```
@@ -24,6 +34,9 @@ Voliteľné sú photo, zus, zus_homework a clubs. Pre clubs vytvor pre každé d
 Denný a týždenný pohľad zlučujú zdroje podľa času. Značky zadania sa párujú podľa školy, predmetu a dátumu. Časy zariadenia nastav podľa HA.
 
 ## Úlohy
+ 
+![Zadania a písomky](docs/ulohy.png)
+
 Použi existujúci vyhradený zoznam Miestne úlohy. Záznamy EDU1 nechaj bez zmeny. Splnenie sa neprenáša do školy.
 ```yaml
 type: custom:edupage-ulohy
@@ -40,3 +53,59 @@ Pri úlohách je entity kalendár zadaní, pri rozvrhu kalendár hodín. Ak ško
 Pri kalendári úloh s koncovkou `_assignments_and_exams` sa automaticky použije kalendár s koncovkou `_canteen`. Inú entitu nastav v poli `canteen` pri dieťati. Hodnota `canteen: false` obed vypne.
 V týždni hlavička ukazuje obed pre dátum vybraný navigáciou alebo automatikou. Ťuknutím na deň či hodinu zmeníš zobrazený obed v príslušnej tabuľke. V dennom pohľade sa zobrazuje obed vybraného dňa. Položky Lunch a Obed sa čítajú z kalendára, karta nič neobjednáva.
 Pri šírke obrazovky nad 680 CSS pixelov sa tabuľka prispôsobí šírke karty. Na telefóne zostáva možnosť vodorovného posunu.
+
+## Suplovanie a krúžky
+
+Pri `calendar.ziak_zs_timetable` karta hľadá `sensor.ziak_zs_timetable_changes`. Rovnako postupuje pre ZUŠ. Zmeny zobrazí nad rozvrhom pre dátum zo senzora, aj keď hodina z tabuľky zmizla. Integrácia 0.12.2 uvádza dnešný dátum. Nejde o predpoveď suplovania na celý týždeň. Chýbajúci panel nemusí znamenať, že sa vyučovanie nemení.
+
+Triedu určuje pole `student.class_names` alebo vlastné nastavenie. Ak trieda chýba, môžu sa zobraziť aj zmeny iných tried. Záznamy bez uvedenej triedy skontroluj v škole. Vlastné ID nastav cez `changes` a `zus_changes`, prípadne zadaj `false` na vypnutie zdroja.
+
+Ak škola uvádza iba „Krúžok“, karta doplní dostupnú miestnosť a učiteľa. Vlastný názov nastav v bloku dieťaťa, na rovnakej úrovni ako `entity`. Dni sú 1 až 7 od pondelka. Použije sa prvé zhodné pravidlo. Pri dvoch krúžkoch v rovnakom čase pridaj `room` alebo `teacher` podľa detailu. Bez rozlišujúceho údaja sa rovnaké udalosti nedajú spoľahlivo pomenovať samostatne.
+
+```yaml
+changes: sensor.ziak_zs_timetable_changes
+class_name: "4.A"
+club_names:
+  - day: 1
+    time: "11:45"
+    room: "12"
+    name: Šach
+  - day: 1
+    time: "11:45"
+    room: "25"
+    name: Keramika
+```
+
+## Známky
+
+![Najnovšie hodnotenia podľa dieťaťa](docs/znamky.png)
+
+```yaml
+type: custom:edupage-znamky
+children:
+  - name: Nina
+    entity: calendar.nina_zs_timetable
+  - name: Filip
+    entity: calendar.filip_zs_timetable
+```
+
+Karta odvodí z ID rozvrhu predponu senzorov, napríklad `sensor.nina_zs_`. Pre ďalšiu školu pridaj samostatný blok. Tlačidlá prepínajú poradie podľa dátumu a predmetu. Ťuknutím na hodnotenie otvoríš podrobnosti. Karta zobrazuje len hodnotenia sprístupnené v atribútoch senzorov.
+
+Ak známky chýbajú, v nastaveniach integrácie skontroluj výber predmetov a v Stavoch vyhľadaj senzor s atribútom `grade_1_grade_n`. Pri zmenených ID použi presný zoznam. Pole `names` umožňuje skrátiť názov predmetu.
+
+```yaml
+type: custom:edupage-znamky
+children:
+  - name: Nina
+    sensors:
+      - sensor.nina_matematika
+    names:
+      sensor.nina_matematika: Matematika
+```
+
+## Ako testovať
+
+- Porovnaj rozvrh, dátum obeda, miestnosti a dnešné suplovanie s EduPage. Vyskúšaj denný pohľad a prechod do ďalšieho týždňa.
+- Skontroluj dlhé zadanie, označenie a vrátenie úlohy na druhom zariadení. Porovnaj obe zobrazenia známok so školou.
+- Pri probléme otvor [hlásenie](https://github.com/marekbgtr/ha-edupage-karty/issues). Uveď verziu HA, integrácie, kariet, prehliadač, kroky, očakávaný a skutočný výsledok. Nahraď mená, školy, ID, fotky a školské údaje fiktívnymi hodnotami. Neposielaj heslá, tokeny ani kompletnú diagnostiku.
+- Vývojári môžu v testovacom prostredí spustiť `python -m pip install playwright`, `python -m playwright install chromium` a `python tests/preview.py`. Test vygeneruje náhľady do `docs` bez pripojenia k HA.

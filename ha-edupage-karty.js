@@ -1,4 +1,4 @@
-// EduPage karty 0.3.1
+// EduPage karty 0.4.0
 (function(){
 'use strict';
 if(customElements.get('edupage-rozvrh'))return;
@@ -62,7 +62,7 @@ function grid(s,rows,first,today,showMeal){
  else el(th,'small',shortDate(d));
  slots.forEach(v=>{let td=el(tr,'td');list.filter(x=>!x.all&&x.time.slice(0,5)===v).forEach(x=>{
  let b=el(td,'button',x.source==='Krúžok'?x.name:subj(x.name),(x.cancel?'cancel':x.sub?'sub':'')+(x.active?' now':''));b.title=x.name+' '+x.time;b.setAttribute('aria-label',label(d)+' '+b.title+' '+x.tasks.map(w=>w.tag).join(' '));
- if(x.source!=='ZŠ')el(b,'span',x.source,'src');if(x.cancel||x.sub)el(b,'span',x.cancel?'Odpadá':'Supl.');
+ if(x.hint)el(b,'span',x.hint,'src');if(x.source!=='ZŠ')el(b,'span',x.source,'src');if(x.cancel||x.sub)el(b,'span',x.cancel?'Odpadá':'Supl.');
  if(x.tasks.length)el(b,'span',Array.from(new Set(x.tasks.map(w=>w.tag))).join(' · '),'badge');
  b.onclick=()=>{if(showMeal)showMeal(d);let same=box.link===b&&!box.hidden;box.hidden=same;box.link=b;box.textContent='';if(same)return;
  let close=el(box,'button','×');close.setAttribute('aria-label','Zavrieť');close.onclick=()=>{box.hidden=true;b.focus()};el(box,'small',label(d));details(box,x);if(box.getBoundingClientRect().bottom>window.innerHeight)box.scrollIntoView(false)}
@@ -75,7 +75,7 @@ form{display:flex;flex-wrap:wrap;align-items:end}label{display:block;margin:6px}
 
 :host{display:block;color:#f2f5f7;font:16px Arial,sans-serif}*{box-sizing:border-box}
 .week{display:block}.week section{padding:8px 4px}.week section+section{margin:10px 0 0}.week header{padding:6px 12px;margin-bottom:5px;border-radius:13px}.week img{width:38px;height:38px;border-radius:10px}.week h2{display:inline;font-size:19px;margin-right:12px}.week header small{font-size:13px}
-.week section,.wrap,table{max-width:100%;min-width:0}.wrap{overflow-x:auto}th button{margin:0;padding:0;min-width:0;width:100%;color:var(--tone);background:transparent;border:0}th,td,td button{word-break:normal;overflow-wrap:break-word;word-wrap:break-word}header>div{min-width:0}.meal{font-size:14px;line-height:1.35;color:#e2eef3;overflow-wrap:break-word;white-space:pre-line;margin-left:auto;padding-left:14px;flex:1;min-width:0}.meal strong{color:var(--tone);margin-right:7px}.compact td button{font-size:14px;word-break:normal;overflow-wrap:break-word}.compact th{font-size:12px;padding:1px}
+.week section,.wrap,table{max-width:100%;min-width:0}.wrap{overflow-x:auto}th button{margin:0;padding:0;min-width:0;width:100%;color:var(--tone);background:transparent;border:0}th,td,td button{word-break:normal;overflow-wrap:break-word;word-wrap:break-word}header>div{min-width:0}.meal{display:flex;align-items:flex-start;font-size:14px;line-height:1.35;color:#e2eef3;overflow-wrap:break-word;white-space:pre-line;margin-left:auto;padding-left:14px;flex:1;min-width:0}.meal strong{flex:none;color:var(--tone);margin-right:10px;white-space:nowrap}.meal span{flex:1;min-width:0;word-break:break-word}.changes{background:#392f20;color:#ffdc94;border-radius:12px;padding:10px 14px;margin:6px 0;font-size:14px;line-height:1.55}.changes div{white-space:pre-wrap}.compact td button{font-size:14px;word-break:normal;overflow-wrap:break-word}.compact th{font-size:12px;padding:1px}
 @media(min-width:681px){.week .wrap{overflow:visible}.week table{width:100%;min-width:0}.week th{overflow-wrap:break-word}.week section{width:100%}}
 @media(max-width:680px){.week table{min-width:var(--phone-width)}header{flex-wrap:wrap}.meal{flex:0 0 100%;padding:6px 0 0}}table{width:100%;border-spacing:2px;table-layout:fixed}th{color:#b4cad3;font-size:13px;padding:3px}th:first-child{width:46px;color:var(--tone)}th small{display:block;font-size:11px}td{background:#172125;border-radius:8px;text-align:center;padding:0}td button{width:100%;min-width:0;margin:0;padding:4px 1px;border-radius:8px;min-height:41px;overflow-wrap:anywhere;word-break:break-word;background:#222f35;border-color:#35474f;font-size:16px}
 td span{display:block;font-size:11px;color:#ffaf94}.badge{color:#ffd47c}.today th{background:#21404a;border-radius:8px}.week .cancel{color:#ffb5af}.week .now{box-shadow:inset 0 0 0 2px #64cfa4}.detail{padding:12px;background:#1c292f;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}.detail button{float:right}.detail small{display:block}.task{color:#ffdc94;white-space:pre-wrap;overflow-wrap:anywhere}.week details{margin:3px 0;font-size:12px}.week summary{padding:2px}
@@ -93,11 +93,39 @@ details{margin-top:8px;color:#bad0d9;font-size:14px;white-space:pre-wrap;line-he
 @media(max-width:680px){main{display:block}section+section{margin:10px 0 0}section{padding:10px}nav strong{font-size:16px;margin:0 5px}}
 @media(max-width:850px){.row{display:block}time{display:block;margin-bottom:4px}}
 `;
+function changeList(h,p,id,first,last){
+ let result=[];
+ for(let [school,cal,custom,filter] of [['ZŠ',id,p.changes,p.class_name],['ZUŠ',p.zus,p.zus_changes,p.zus_class_name]]){
+  if(custom===false||(!custom&&!cal))continue;
+  let key=custom||(cal&&cal.endsWith('_timetable')?cal.replace(/^calendar\./,'sensor.').replace(/_timetable$/,'_timetable_changes'):'');
+  let state=h.states[key];
+  if(!state||['unknown','unavailable'].includes(state.state)){if(custom)result.push(school+' · Senzor zmien je nedostupný');continue}
+  let a=state.attributes;
+  if(!a.date||a.date<first||a.date>=last)continue;
+  if(a.data_stale){result.push(school+' · Údaje o suplovaní nie sú aktuálne');continue}
+  let classes=filter||((a.student||{}).class_names)||[];
+  classes=[].concat(classes).map(v=>norm(String(v))).filter(Boolean);
+  for(let k of Object.keys(a).filter(k=>/^change_\d+_title$/.test(k))){
+   let base=k.slice(0,-5),cl=String(a[base+'class']||'').trim();
+   if(classes.length&&cl&&!cl.split(/[,;\/]/).some(v=>classes.includes(norm(v))))continue;
+   let period=a[base+'lesson'];
+   result.push([shortDate(a.date),school,cl||'Bez uvedenej triedy',period!=null&&period!==''?String(period).replace(/\.$/,'')+'. hod.':'',a[k],a[base+'action']].filter(Boolean).join(' · '))
+  }
+ }
+ return result
+}
+function renameClub(x,p){
+ if(!/^krúžok$/i.test(x.name.trim())||x.source==='Krúžok'||x.all)return x;
+ let weekday=new Date(x.date+'T12:00:00').getDay()||7;
+ let rule=(p.club_names||[]).find(v=>v.name&&Number(v.day)===weekday&&v.time===x.time.slice(0,5)&&(!v.teacher||norm(x.info).includes(norm(v.teacher)))&&(!v.room||norm(x.info).includes(norm(v.room))));
+ let hint=x.info.split('\n').filter(t=>t&&!/unknown teacher/i.test(t)).map(t=>t.replace(/^Vyučuje: /,'')).join(' · ');
+ return Object.assign({},x,{name:rule?rule.name:'Krúžok',hint:rule?'':hint})
+}
 class Rozvrh extends HTMLElement{
  constructor(){super();this.r=this.attachShadow({mode:'open'});this.seq=0;this.manual=null;this.sel={};this.rows=[]}
  setConfig(c){this.c=c;this.week=c.view!=="day";this.meals=[];this.hw=[];this.kids=c.children||[];if(!this.kids.length)throw Error('Doplň children');this.fail=[];this.rows=[];this.stamp='';this.reload()}
  getCardSize(){return 9}
- set hass(h){this.h=h;if(this.c&&this.isConnected){let sig=this.kids.map(p=>this.id(p)).join('|');if(sig!==this.sig||!this.base)this.reload()}}
+ set hass(h){this.h=h;if(this.c&&this.isConnected){let sig=this.kids.map(p=>this.id(p)).join('|');if(sig!==this.sig||!this.base)this.reload();else if(this.date){let changes=this.kids.map(p=>[p.changes,p.zus_changes,this.id(p),p.zus].map(k=>{let st=h.states[String(k).replace(/^calendar\./,'sensor.').replace(/_timetable$/,'_timetable_changes')];return st&&st.last_updated}));let key=JSON.stringify(changes);if(key!==this.changeKey){this.changeKey=key;this.draw()}}}}
  connectedCallback(){this.reload();this.timer=setInterval(()=>{if(!this.base||this.base!==day(new Date())||Date.now()-this.last>299000)this.reload();else this.draw()},30000)}
  disconnectedCallback(){clearInterval(this.timer);this.seq++}
  key(p){return 'edupageRozvrh1:'+location.host+':'+p.name}
@@ -147,8 +175,9 @@ class Rozvrh extends HTMLElement{
  let now=Date.now(),dates=[];this.rows.forEach(rs=>{if(rs)rs.forEach(x=>{if(!x.all&&!x.cancel&&x.end>now&&x.date>=this.base&&x.date<plus(this.base,14))dates.push(x.date)})});
  let d=this.manual||dates.sort()[0]||this.base;this.date=d;
  let first=this.week?monday(d):d,last=plus(first,this.week?7:1);
- let shown=this.kids.map((p,i)=>{let rs=this.rows[i];return rs&&rs.filter(x=>x.date>=first&&x.date<last).map(x=>Object.assign({},x,{active:!x.all&&!x.cancel&&x.start<=now&&now<x.end,tasks:x.cancel?[]:(this.hw[i]||[]).filter(w=>match(x,w))}))});
- let stamp=JSON.stringify([d,this.week,this.manual,shown,this.meals,this.fail,this.hw,this.sig,this.kids]);if(this.stamp===stamp)return;this.stamp=stamp;
+ let shown=this.kids.map((p,i)=>{let rs=this.rows[i];return rs&&rs.filter(x=>x.date>=first&&x.date<last).map(x=>Object.assign({},renameClub(x,p),{active:!x.all&&!x.cancel&&x.start<=now&&now<x.end,tasks:x.cancel?[]:(this.hw[i]||[]).filter(w=>match(x,w))}))});
+ let changes=this.kids.map(p=>changeList(this.h,p,this.id(p),first,last));
+ let stamp=JSON.stringify([changes,d,this.week,this.manual,shown,this.meals,this.fail,this.hw,this.sig,this.kids]);if(this.stamp===stamp)return;this.stamp=stamp;
  let r=this.r;r.textContent='';el(r,'style',css);let nav=el(r,'nav');
  let btn=(t,v,a)=>{let b=el(nav,'button',t,v===this.manual?'on':'');b.setAttribute('aria-label',a||t);b.onclick=()=>{if(!this.editing){this.manual=v;this.reload()}}};
  [true,false].forEach(w=>{let b=el(nav,'button',w?'Týždeň':'Deň',w===this.week?'on':'');b.onclick=()=>{if(!this.editing){this.week=w;this.reload()}}});
@@ -171,6 +200,7 @@ class Rozvrh extends HTMLElement{
  if(!p.entity){let det=el(s,'details');det.open=!id||rows===false;el(det,'summary',id?'Kalendár rozvrhu':'Vyber kalendár rozvrhu');let pick=el(det,'select');pick.setAttribute('aria-label',p.name+' – kalendár');el(pick,'option','Vyber rozvrh').value='';
  Object.keys(this.h.states).filter(k=>k.indexOf('calendar.')===0).sort().forEach(k=>{let o=el(pick,'option',k+' · '+(this.h.states[k].attributes.friendly_name||''));o.value=k});pick.value=id;
  pick.onchange=()=>{this.sel[p.name]=pick.value;try{localStorage.setItem(this.key(p),pick.value)}catch(e){}this.reload()};if(id)el(det,'p',id)}
+ if(changes[i].length){let panel=el(s,'div',null,'changes');el(panel,'strong','Suplovanie a zmeny rozvrhu');changes[i].forEach(t=>el(panel,'div',t))}
  if(this.fail[i])this.fail[i].forEach(k=>el(s,'p','Nedostupný kalendár · '+k));
  if(p.clubs&&this.c.allow_add)this.addClub(s,p,d);
  if(!id&&!p.zus&&!p.clubs)return;
@@ -179,7 +209,7 @@ class Rozvrh extends HTMLElement{
  if(extra.length){let det=el(s,'details');el(det,'summary','Ďalšie zadania ('+extra.length+')');extra.forEach(w=>el(det,'p',shortDate(w.date)+' '+w.tag+' · '+w.body,'task'))}
  if(this.week&&rows){if(rows.length)grid(s,rows,first,this.base,showMeal);else el(s,'p','Na tento týždeň nie sú v kalendári hodiny.');return}
  if(!rows||!rows.length){el(s,'p',rows===false?'Rozvrh sa nepodarilo načítať. Skontroluj kalendár a prístup.':!rows?'Načítavam…':!this.manual&&!dates.length?'Na najbližších 14 dní sa nenašla ďalšia vyučovacia hodina.':'Na tento deň nie sú v kalendári hodiny.');return}
- rows.forEach(x=>{let a=el(s,'article',null,(x.cancel?'cancel':x.sub?'sub':'')+(x.active?' now':''));let status=[x.cancel?'Odpadá':x.sub?'Suplovanie':'',x.active?'Práve prebieha':''].filter(Boolean).join(' · ');if(status)el(a,'em',status);let row=el(a,'div',null,'row');el(row,'time',x.time);el(row,'b',x.source+' · '+x.name);x.tasks.forEach(w=>el(a,'p',w.tag+' · '+w.body,'task'));if(x.info){let det=el(a,'details');el(det,'summary','Podrobnosti');el(det,'div',x.info)}})
+ rows.forEach(x=>{let a=el(s,'article',null,(x.cancel?'cancel':x.sub?'sub':'')+(x.active?' now':''));let status=[x.cancel?'Odpadá':x.sub?'Suplovanie':'',x.active?'Práve prebieha':''].filter(Boolean).join(' · ');if(status)el(a,'em',status);let row=el(a,'div',null,'row');el(row,'time',x.time);el(row,'b',x.source+' · '+x.name+(x.hint?' · '+x.hint:''));x.tasks.forEach(w=>el(a,'p',w.tag+' · '+w.body,'task'));if(x.info){let det=el(a,'details');el(det,'summary','Podrobnosti');el(det,'div',x.info)}})
  })
  }
 }
@@ -275,4 +305,76 @@ class Edu extends HTMLElement{
  }
 }
 customElements.define('edupage-ulohy',Edu);
+})();
+
+(function(){
+'use strict';
+if(customElements.get('edupage-znamky'))return;
+function add(parent,tag,text,cls){
+ const node=document.createElement(tag);
+ if(cls)node.className=cls;
+ if(text!=null)node.textContent=text;
+ parent.appendChild(node);
+ return node;
+}
+function collect(h,p){
+ const prefix=p.prefix||(p.entity||'').replace(/^calendar\./,'sensor.').replace(/_timetable$/,'_');
+ const ids=Array.isArray(p.sensors)?p.sensors:Object.keys(h.states).filter(k=>prefix&&k.startsWith(prefix));
+ let grades=[],missing=0;
+ for(const id of ids){
+  const state=h.states[id];
+  if(!state||['unknown','unavailable'].includes(state.state)){if(p.sensors)missing++;continue}
+  const a=state.attributes;
+  const title=(p.names&&p.names[id])||(a.friendly_name||id).replace(/^.*?\[[^\]]+\]\s*/,'');
+  for(const key of Object.keys(a).filter(k=>/^grade_\d+_grade_n$/.test(k))){
+   const val=a[key];if(val==null||val==='')continue;
+   const field=k=>a[key.slice(0,-7)+k];
+   grades.push({subject:title,mark:String(val),date:field('date')||'',topic:field('title')||'',weight:field('importance'),max:field('max_points'),comment:field('comment'),teacher:field('teacher')});
+  }
+ }
+ grades.sort((a,b)=>b.date.localeCompare(a.date));
+ return {grades,missing}
+}
+const css=`
+:host{display:block;color:#f2f5f7;font:15px Arial,sans-serif}
+*{box-sizing:border-box}main{display:flex;align-items:flex-start}section{flex:1;min-width:0;background:#111719;padding:14px;border:1px solid #2c3e45;border-radius:24px}section+section{margin-left:12px}
+header,summary,nav{display:flex;align-items:center}header{background:#1c272d;padding:15px;border-radius:18px;border-left:5px solid var(--tone);margin-bottom:12px}img{width:48px;height:48px;border-radius:14px;object-fit:cover;margin-right:12px}h2{font-size:22px;margin:0}small,p{color:#b9cdd5;line-height:1.5}nav{justify-content:center;margin-bottom:10px}button{background:#1c292f;color:white;font:600 15px Arial;border:1px solid #40545c;min-height:44px;padding:8px 14px;border-radius:12px;cursor:pointer;margin:3px}button[aria-pressed=true]{background:#15546a;border-color:#36b8db}
+details{margin-top:7px;background:#202a2f;border-radius:14px;padding:12px}summary{cursor:pointer;min-height:40px}summary::-webkit-details-marker{display:none}summary>div{flex:1;min-width:0;overflow-wrap:anywhere}strong,small{display:block}b{color:var(--tone);background:#102025;min-width:40px;text-align:center;padding:8px;border-radius:10px;margin-right:10px;font-size:19px}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}h3{color:var(--tone);font-size:16px;margin:16px 2px 6px}
+@media(max-width:680px){main{display:block}section+section{margin:10px 0 0}}`;
+class Grades extends HTMLElement{
+ constructor(){super();this.r=this.attachShadow({mode:'open'});this.group=false}
+ setConfig(c){if(!c.children||!c.children.length)throw Error('Doplň children');this.c=c;this.draw()}
+ set hass(h){this.h=h;this.draw()}
+ getCardSize(){return 8}
+ draw(){
+  if(!this.h||!this.c)return;
+  const data=this.c.children.map(p=>collect(this.h,p)),sig=JSON.stringify([data,this.c,this.group]);
+  if(this.sig===sig)return;this.sig=sig;
+  let root=this.r;root.textContent='';add(root,'style',css);
+  let nav=add(root,'nav');
+  ['Najnovšie','Podľa predmetu'].forEach((t,i)=>{let b=add(nav,'button',t);b.setAttribute('aria-pressed',String(this.group===!!i));b.onclick=()=>{this.group=!!i;this.draw()}});
+  const main=add(root,'main');
+  data.forEach(({grades,missing},index)=>{
+   const p=this.c.children[index],s=add(main,'section');s.style.setProperty('--tone',index?'#55c9ef':'#86d89a');
+   const head=add(s,'header');
+   if(p.photo&&p.photo.startsWith('/local/')){let img=add(head,'img');img.alt='';img.onerror=()=>img.remove();img.src=p.photo}
+   let name=add(head,'div');add(name,'h2',p.name);add(name,'small','Počet hodnotení · '+grades.length);
+   if(missing)add(s,'p','Nedostupné senzory: '+missing);
+   if(!grades.length)add(s,'p','Bez dostupných známok. Skontroluj predponu alebo zoznam senzorov a výber predmetov v EduPage.');
+   if(this.group)grades.sort((a,b)=>a.subject.localeCompare(b.subject,'sk')||b.date.localeCompare(a.date));
+   let prev='';
+   grades.forEach(g=>{
+    if(this.group&&prev!==g.subject)add(s,'h3',g.subject);
+    prev=g.subject;
+    const det=add(s,'details'),sum=add(det,'summary');
+    add(sum,'b',g.mark+(g.max!=null?' / '+g.max:''));
+    const box=add(sum,'div');add(box,'strong',this.group?g.topic||g.subject:g.subject);
+    let date=g.date.slice(0,10).split('-').reverse().join('. ');
+    add(box,'small',[date,!this.group&&g.topic].filter(Boolean).join(' · '));
+    add(det,'p',[g.teacher&&g.teacher!=='unknown'?'Vyučuje: '+g.teacher:'',g.weight!=null?'Váha: '+g.weight:'',g.comment].filter(Boolean).join('\n')||'Bez ďalších údajov.')
+   })
+  })
+ }
+}
+customElements.define('edupage-znamky',Grades);
 })();
