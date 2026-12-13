@@ -1,4 +1,4 @@
-// EduPage karty 0.4.0
+// EduPage karty 0.4.1
 (function(){
 'use strict';
 if(customElements.get('edupage-rozvrh'))return;
@@ -17,7 +17,7 @@ function lessonInfo(e){
   let t=raw.trim(),m=t.match(/^Rooms?(?:\(s\))?\s*:\s*(.*)$/i);
   if(m)room(m[1]);else if(t)lines.push(t.replace(/^Teacher(?:s|\(s\))?\s*:\s*/i,'Vyučuje: '))
  });
- return rooms.concat(lines).join('\n')
+ return {info:rooms.concat(lines).join('\n'),room:rooms.join(', '),teacher:lines.filter(t=>/^Vyučuje: /.test(t)&&!/unknown teacher/i.test(t)).map(t=>t.slice(9)).join(', ')}
 }
 function meal(e){
  const title=(e.summary||'').trim();
@@ -28,7 +28,7 @@ function meal(e){
 function lesson(e){
  let start=new Date(e.start),end=new Date(e.end),s=e.summary||'Vyučovanie',all=e.start.length===10;
  let cancel=/^\[(cancell?ed|zrušené|odpadá)\]/i.test(s),sub=/^\[(substitution|substituted|suplovanie)\]/i.test(s);
- return {start:+start,end:+end,date:all?e.start:day(start),time:all?'Celý deň':clock(start)+' – '+clock(end),name:cancel||sub?s.replace(/^\[[^\]]+\]\s*/, ''):s,info:lessonInfo(e),cancel:cancel,sub:sub,all:all};
+ return Object.assign(lessonInfo(e),{start:+start,end:+end,date:all?e.start:day(start),time:all?'Celý deň':clock(start)+' – '+clock(end),name:cancel||sub?s.replace(/^\[[^\]]+\]\s*/, ''):s,cancel:cancel,sub:sub,all:all});
 }
 function monday(d){return plus(d,-((new Date(d+'T12:00:00').getDay()+6)%7))}
 function shortDate(d){return Number(d.slice(8))+'. '+Number(d.slice(5,7))+'.'}
@@ -114,12 +114,15 @@ function changeList(h,p,id,first,last){
  }
  return result
 }
-function renameClub(x,p){
+function displayLesson(x,p,c){
+ const option=k=>(p[k]===undefined?c[k]:p[k])===true;
+ const hint=[option('show_teacher')&&x.teacher,option('show_room')&&x.room].filter(Boolean).join(' · ');
+ x=Object.assign({},x,{hint});
  if(!/^krúžok$/i.test(x.name.trim())||x.source==='Krúžok'||x.all)return x;
  let weekday=new Date(x.date+'T12:00:00').getDay()||7;
  let rule=(p.club_names||[]).find(v=>v.name&&Number(v.day)===weekday&&v.time===x.time.slice(0,5)&&(!v.teacher||norm(x.info).includes(norm(v.teacher)))&&(!v.room||norm(x.info).includes(norm(v.room))));
- let hint=x.info.split('\n').filter(t=>t&&!/unknown teacher/i.test(t)).map(t=>t.replace(/^Vyučuje: /,'')).join(' · ');
- return Object.assign({},x,{name:rule?rule.name:'Krúžok',hint:rule?'':hint})
+ if(rule)x.name=rule.name;
+ return x
 }
 class Rozvrh extends HTMLElement{
  constructor(){super();this.r=this.attachShadow({mode:'open'});this.seq=0;this.manual=null;this.sel={};this.rows=[]}
@@ -175,7 +178,7 @@ class Rozvrh extends HTMLElement{
  let now=Date.now(),dates=[];this.rows.forEach(rs=>{if(rs)rs.forEach(x=>{if(!x.all&&!x.cancel&&x.end>now&&x.date>=this.base&&x.date<plus(this.base,14))dates.push(x.date)})});
  let d=this.manual||dates.sort()[0]||this.base;this.date=d;
  let first=this.week?monday(d):d,last=plus(first,this.week?7:1);
- let shown=this.kids.map((p,i)=>{let rs=this.rows[i];return rs&&rs.filter(x=>x.date>=first&&x.date<last).map(x=>Object.assign({},renameClub(x,p),{active:!x.all&&!x.cancel&&x.start<=now&&now<x.end,tasks:x.cancel?[]:(this.hw[i]||[]).filter(w=>match(x,w))}))});
+ let shown=this.kids.map((p,i)=>{let rs=this.rows[i];return rs&&rs.filter(x=>x.date>=first&&x.date<last).map(x=>Object.assign({},displayLesson(x,p,this.c),{active:!x.all&&!x.cancel&&x.start<=now&&now<x.end,tasks:x.cancel?[]:(this.hw[i]||[]).filter(w=>match(x,w))}))});
  let changes=this.kids.map(p=>changeList(this.h,p,this.id(p),first,last));
  let stamp=JSON.stringify([changes,d,this.week,this.manual,shown,this.meals,this.fail,this.hw,this.sig,this.kids]);if(this.stamp===stamp)return;this.stamp=stamp;
  let r=this.r;r.textContent='';el(r,'style',css);let nav=el(r,'nav');
@@ -317,6 +320,30 @@ function add(parent,tag,text,cls){
  parent.appendChild(node);
  return node;
 }
+function gradeBadge(sum,box,g,scale){
+ const raw=g.mark.trim(),max=Number(String(g.max).replace(',','.'));
+ const points=/^\d+(?:[.,]\d+)?$/.test(raw)?Number(raw.replace(',','.')):NaN;
+ const score=max>0&&Number.isFinite(points);
+ let mark=raw,level=0;
+ if(score&&scale!==false){
+  const percent=100*points/max;
+  level=1+scale.filter(limit=>percent+1e-9<limit).length;
+  mark=String(level);
+  add(box,'small',raw+' / '+g.max+' b. · '+Number(percent.toFixed(1)).toLocaleString('sk-SK')+' % · prepočet');
+ }else if(g.max!=null){
+  mark=raw+' / '+g.max;
+ }else if(/^[1-5](?:[.,]0+|[+−-])?$/.test(raw)){
+  level=Number(raw[0]);
+  if(/[.,]/.test(raw))mark=raw[0];
+ }
+ const badge=add(sum,'b',mark);
+ if(level){
+  const rgb=['','90,224,145','175,220,100','255,212,87','255,156,78','255,105,110'][level];
+  badge.style.color='rgb('+rgb+')';
+  badge.style.backgroundColor='rgba('+rgb+',0.13)';
+  badge.setAttribute('aria-label',(score?'Prepočítaná známka ':'Známka ')+mark);
+ }
+}
 function collect(h,p){
  const prefix=p.prefix||(p.entity||'').replace(/^calendar\./,'sensor.').replace(/_timetable$/,'_');
  const ids=Array.isArray(p.sensors)?p.sensors:Object.keys(h.states).filter(k=>prefix&&k.startsWith(prefix));
@@ -339,11 +366,17 @@ const css=`
 :host{display:block;color:#f2f5f7;font:15px Arial,sans-serif}
 *{box-sizing:border-box}main{display:flex;align-items:flex-start}section{flex:1;min-width:0;background:#111719;padding:14px;border:1px solid #2c3e45;border-radius:24px}section+section{margin-left:12px}
 header,summary,nav{display:flex;align-items:center}header{background:#1c272d;padding:15px;border-radius:18px;border-left:5px solid var(--tone);margin-bottom:12px}img{width:48px;height:48px;border-radius:14px;object-fit:cover;margin-right:12px}h2{font-size:22px;margin:0}small,p{color:#b9cdd5;line-height:1.5}nav{justify-content:center;margin-bottom:10px}button{background:#1c292f;color:white;font:600 15px Arial;border:1px solid #40545c;min-height:44px;padding:8px 14px;border-radius:12px;cursor:pointer;margin:3px}button[aria-pressed=true]{background:#15546a;border-color:#36b8db}
-details{margin-top:7px;background:#202a2f;border-radius:14px;padding:12px}summary{cursor:pointer;min-height:40px}summary::-webkit-details-marker{display:none}summary>div{flex:1;min-width:0;overflow-wrap:anywhere}strong,small{display:block}b{color:var(--tone);background:#102025;min-width:40px;text-align:center;padding:8px;border-radius:10px;margin-right:10px;font-size:19px}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}h3{color:var(--tone);font-size:16px;margin:16px 2px 6px}
+details{margin-top:7px;background:#202a2f;border-radius:14px;padding:12px}summary{cursor:pointer;min-height:40px}summary::-webkit-details-marker{display:none}summary>div{flex:1;min-width:0;overflow-wrap:anywhere}strong,small{display:block}b{color:var(--tone);background:#102025;min-width:46px;text-align:center;padding:8px 12px;border-radius:999px;margin-right:10px;font-size:19px}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}h3{color:var(--tone);font-size:16px;margin:16px 2px 6px}
 @media(max-width:680px){main{display:block}section+section{margin:10px 0 0}}`;
 class Grades extends HTMLElement{
  constructor(){super();this.r=this.attachShadow({mode:'open'});this.group=false}
- setConfig(c){if(!c.children||!c.children.length)throw Error('Doplň children');this.c=c;this.draw()}
+ setConfig(c){if(!c.children||!c.children.length)throw Error('Doplň children');this.c=c;
+  this.scales=c.children.map(p=>{
+   const scale=p.grade_thresholds===undefined?(c.grade_thresholds===undefined?[90,75,50,30]:c.grade_thresholds):p.grade_thresholds;
+   if(scale!==false&&(!Array.isArray(scale)||scale.length!==4||!scale.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=100&&(!i||v<scale[i-1]))))throw Error('grade_thresholds: zadaj štyri klesajúce percentá alebo false');
+   return scale;
+  });
+  this.draw()}
  set hass(h){this.h=h;this.draw()}
  getCardSize(){return 8}
  draw(){
@@ -367,10 +400,11 @@ class Grades extends HTMLElement{
     if(this.group&&prev!==g.subject)add(s,'h3',g.subject);
     prev=g.subject;
     const det=add(s,'details'),sum=add(det,'summary');
-    add(sum,'b',g.mark+(g.max!=null?' / '+g.max:''));
-    const box=add(sum,'div');add(box,'strong',this.group?g.topic||g.subject:g.subject);
+
+    const box=document.createElement('div');add(box,'strong',this.group?g.topic||g.subject:g.subject);
     let date=g.date.slice(0,10).split('-').reverse().join('. ');
     add(box,'small',[date,!this.group&&g.topic].filter(Boolean).join(' · '));
+    gradeBadge(sum,box,g,this.scales[index]);sum.appendChild(box);
     add(det,'p',[g.teacher&&g.teacher!=='unknown'?'Vyučuje: '+g.teacher:'',g.weight!=null?'Váha: '+g.weight:'',g.comment].filter(Boolean).join('\n')||'Bez ďalších údajov.')
    })
   })

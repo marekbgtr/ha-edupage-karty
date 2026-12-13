@@ -1,6 +1,6 @@
 # EduPage karty pre Home Assistant
 
-**0.4.0 · verzia na testovanie** — slovenské karty pre rozvrh, domáce úlohy a známky. Používajú existujúce entity v Home Assistante. Do kariet nezadávaj prihlasovacie údaje. Všetky náhľady používajú fiktívne údaje.
+**0.4.1 · verzia na testovanie** — slovenské karty pre rozvrh, domáce úlohy a známky. Používajú existujúce entity v Home Assistante. Do kariet nezadávaj prihlasovacie údaje. Všetky náhľady používajú fiktívne údaje.
 
 ![Týždenný rozvrh s obedom a suplovaním](docs/rozvrh.png)
 
@@ -12,7 +12,7 @@
 4. V **Nastavenia → Ovládacie panely → ⋮ → Zdroje** over, že je modul JavaScript `/hacsfiles/ha-edupage-karty/ha-edupage-karty.js` načítaný iba raz. Ak zdroje nevidíš, zapni rozšírený režim v profile. Odstráň odkazy na staré samostatné moduly edupage-ulohy.js a edupage-rozvrh.js. Pred zmenou si odlož pôvodný súbor a YAML.
 5. Obnov stránku na každom zariadení. Na skúšobnom dashboarde vyber **Upraviť → Pridať kartu → Manuálne**. Každú ukážku vlož samostatne a uprav ID. Pri chybe „Custom element doesn't exist“ skontroluj zdroj a vyrovnávaciu pamäť prehliadača.
 
-Pri ručnej inštalácii ulož iba súbor `ha-edupage-karty.js` do priečinka `www` v konfigurácii HA a pridaj zdroj `/local/ha-edupage-karty.js?v=0.4.0` ako modul JavaScript. Vyber si jeden spôsob inštalácie. Pri návrate k staršej verzii obnov pôvodný súbor, zdroj a YAML a obnov stránku.
+Pri ručnej inštalácii ulož iba súbor `ha-edupage-karty.js` do priečinka `www` v konfigurácii HA a pridaj zdroj `/local/ha-edupage-karty.js?v=0.4.1` ako modul JavaScript. Vyber si jeden spôsob inštalácie. Pri návrate k staršej verzii obnov pôvodný súbor, zdroj a YAML a obnov stránku.
 
 
 ## Rozvrh
@@ -60,7 +60,14 @@ Pri `calendar.ziak_zs_timetable` karta hľadá `sensor.ziak_zs_timetable_changes
 
 Triedu určuje pole `student.class_names` alebo vlastné nastavenie. Ak trieda chýba, môžu sa zobraziť aj zmeny iných tried. Záznamy bez uvedenej triedy skontroluj v škole. Vlastné ID nastav cez `changes` a `zus_changes`, prípadne zadaj `false` na vypnutie zdroja.
 
-Ak škola uvádza iba „Krúžok“, karta doplní dostupnú miestnosť a učiteľa. Vlastný názov nastav v bloku dieťaťa, na rovnakej úrovni ako `entity`. Dni sú 1 až 7 od pondelka. Použije sa prvé zhodné pravidlo. Pri dvoch krúžkoch v rovnakom čase pridaj `room` alebo `teacher` podľa detailu. Bez rozlišujúceho údaja sa rovnaké udalosti nedajú spoľahlivo pomenovať samostatne.
+V tabuľke aj dennom prehľade sú učiteľ a učebňa predvolene skryté pre všetky predmety aj krúžky. V detaile zostávajú dostupné. Obe voľby môžeš meniť nezávisle priamo pod `type` alebo osobitne pri dieťati. Nastavenie dieťaťa má prednosť.
+
+```yaml
+show_teacher: false
+show_room: true
+```
+
+Ak škola uvádza iba „Krúžok“, môžeš ho premenovať. Vlastný názov nastav v bloku dieťaťa, na rovnakej úrovni ako `entity`. Dni sú 1 až 7 od pondelka. Použije sa prvé zhodné pravidlo. Pri dvoch krúžkoch v rovnakom čase pridaj `room` alebo `teacher` podľa detailu. Bez rozlišujúceho údaja sa rovnaké udalosti nedajú spoľahlivo pomenovať samostatne.
 
 ```yaml
 changes: sensor.ziak_zs_timetable_changes
@@ -88,6 +95,10 @@ children:
   - name: Filip
     entity: calendar.filip_zs_timetable
 ```
+
+Ovál zobrazuje známku od zelenej jednotky po červenú päťku. Ak senzor posiela body a maximum, karta vypočíta orientačnú známku. Vedľa nej uvádza body, percentá a označenie „prepočet“. Škola môže používať inú stupnicu.
+
+`grade_thresholds: [90, 75, 50, 30]` určuje dolné hranice v percentách pre 1, 2, 3 a 4 vrátane. Nižší výsledok je 5. Voľbu vlož pod `type` alebo k dieťaťu. Hodnota `grade_thresholds: false` ponechá bodové výsledky bez prepočtu. Priame známky zostanú farebné.
 
 Karta odvodí z ID rozvrhu predponu senzorov, napríklad `sensor.nina_zs_`. Pre ďalšiu školu pridaj samostatný blok. Tlačidlá prepínajú poradie podľa dátumu a predmetu. Ťuknutím na hodnotenie otvoríš podrobnosti. Karta zobrazuje len hodnotenia sprístupnené v atribútoch senzorov.
 
