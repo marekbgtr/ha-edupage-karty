@@ -46,6 +46,11 @@ with sync_playwright() as pw:
    assert page.get_by_text('Geometria',exact=False).count()==2
   page.locator('main').first.screenshot(path='docs/'+t+'.png')
   if t=='rozvrh':
+   page.evaluate('''()=>{let c=document.querySelector('edupage-rozvrh');c.kids[0].tomorrow_changes='sensor.demo';c.h.states['sensor.demo']={state:'2',attributes:{date:'2026-10-06',change_1_title:'Zmena A',change_1_lesson:2,change_2_title:'Zmena B',change_2_lesson:4}};c.draw()}''')
+   panel=page.locator('.changes').first.inner_text()
+   assert 'Zmena A' in panel and '4. hod. · Zmena B' in panel and '6.10.' in panel.replace(' ','')
+   page.evaluate('''()=>{let c=document.querySelector('edupage-rozvrh');c.h.states['sensor.demo'].attributes.date='2026-10-05';c.draw()}''')
+   assert 'Zmena A' not in page.locator('.changes').first.inner_text()
    for teacher,room in [(False,False),(True,False),(False,True),(True,True)]:
     page.evaluate('''([t,r])=>{let c=document.querySelector('edupage-rozvrh');c.c.show_teacher=t;c.c.show_room=r;c.draw()}''',[teacher,room])
     cell=page.locator('td button').first.inner_text()

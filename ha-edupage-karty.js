@@ -1,4 +1,4 @@
-// EduPage karty 0.4.1
+// EduPage karty 0.4.2
 (function(){
 'use strict';
 if(customElements.get('edupage-rozvrh'))return;
@@ -95,12 +95,13 @@ details{margin-top:8px;color:#bad0d9;font-size:14px;white-space:pre-wrap;line-he
 `;
 function changeList(h,p,id,first,last){
  let result=[];
- for(let [school,cal,custom,filter] of [['ZŠ',id,p.changes,p.class_name],['ZUŠ',p.zus,p.zus_changes,p.zus_class_name]]){
+ for(let [school,cal,custom,filter] of [['ZŠ',id,p.changes,p.class_name],['ZUŠ',p.zus,p.zus_changes,p.zus_class_name],['ZŠ',null,p.tomorrow_changes,p.class_name],['ZUŠ',null,p.zus_tomorrow_changes,p.zus_class_name]]){
   if(custom===false||(!custom&&!cal))continue;
   let key=custom||(cal&&cal.endsWith('_timetable')?cal.replace(/^calendar\./,'sensor.').replace(/_timetable$/,'_timetable_changes'):'');
   let state=h.states[key];
-  if(!state||['unknown','unavailable'].includes(state.state)){if(custom)result.push(school+' · Senzor zmien je nedostupný');continue}
+  if(!state||['unknown','unavailable'].includes(state.state)){if(custom)result.push(school+(cal?'':' · Zajtra')+' · Senzor zmien je nedostupný');continue}
   let a=state.attributes;
+  if(!cal&&a.date!==plus(day(new Date()),1))continue;
   if(!a.date||a.date<first||a.date>=last)continue;
   if(a.data_stale){result.push(school+' · Údaje o suplovaní nie sú aktuálne');continue}
   let classes=filter||((a.student||{}).class_names)||[];
@@ -128,7 +129,7 @@ class Rozvrh extends HTMLElement{
  constructor(){super();this.r=this.attachShadow({mode:'open'});this.seq=0;this.manual=null;this.sel={};this.rows=[]}
  setConfig(c){this.c=c;this.week=c.view!=="day";this.meals=[];this.hw=[];this.kids=c.children||[];if(!this.kids.length)throw Error('Doplň children');this.fail=[];this.rows=[];this.stamp='';this.reload()}
  getCardSize(){return 9}
- set hass(h){this.h=h;if(this.c&&this.isConnected){let sig=this.kids.map(p=>this.id(p)).join('|');if(sig!==this.sig||!this.base)this.reload();else if(this.date){let changes=this.kids.map(p=>[p.changes,p.zus_changes,this.id(p),p.zus].map(k=>{let st=h.states[String(k).replace(/^calendar\./,'sensor.').replace(/_timetable$/,'_timetable_changes')];return st&&st.last_updated}));let key=JSON.stringify(changes);if(key!==this.changeKey){this.changeKey=key;this.draw()}}}}
+ set hass(h){this.h=h;if(this.c&&this.isConnected){let sig=this.kids.map(p=>this.id(p)).join('|');if(sig!==this.sig||!this.base)this.reload();else if(this.date){let changes=this.kids.map(p=>[p.changes,p.zus_changes,p.tomorrow_changes,p.zus_tomorrow_changes,this.id(p),p.zus].map(k=>{let st=h.states[String(k).replace(/^calendar\./,'sensor.').replace(/_timetable$/,'_timetable_changes')];return st&&st.last_updated}));let key=JSON.stringify(changes);if(key!==this.changeKey){this.changeKey=key;this.draw()}}}}
  connectedCallback(){this.reload();this.timer=setInterval(()=>{if(!this.base||this.base!==day(new Date())||Date.now()-this.last>299000)this.reload();else this.draw()},30000)}
  disconnectedCallback(){clearInterval(this.timer);this.seq++}
  key(p){return 'edupageRozvrh1:'+location.host+':'+p.name}

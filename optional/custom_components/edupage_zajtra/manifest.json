@@ -1,0 +1,9 @@
+{
+  "domain": "edupage_zajtra",
+  "name": "EduPage – suplovanie zajtra",
+  "version": "0.4.2",
+  "after_dependencies": ["homeassistantedupage"],
+  "codeowners": ["@marekbgtr"],
+  "documentation": "https://github.com/marekbgtr/ha-edupage-karty",
+  "iot_class": "cloud_polling"
+}

@@ -1,6 +1,6 @@
 # EduPage karty pre Home Assistant
 
-**0.4.1 · verzia na testovanie** — slovenské karty pre rozvrh, domáce úlohy a známky. Používajú existujúce entity v Home Assistante. Do kariet nezadávaj prihlasovacie údaje. Všetky náhľady používajú fiktívne údaje.
+**0.4.2 · verzia na testovanie** — slovenské karty pre rozvrh, domáce úlohy a známky. Používajú existujúce entity v Home Assistante. Do kariet nezadávaj prihlasovacie údaje. Všetky náhľady používajú fiktívne údaje.
 
 ![Týždenný rozvrh s obedom a suplovaním](docs/rozvrh.png)
 
@@ -12,7 +12,7 @@
 4. V **Nastavenia → Ovládacie panely → ⋮ → Zdroje** over, že je modul JavaScript `/hacsfiles/ha-edupage-karty/ha-edupage-karty.js` načítaný iba raz. Ak zdroje nevidíš, zapni rozšírený režim v profile. Odstráň odkazy na staré samostatné moduly edupage-ulohy.js a edupage-rozvrh.js. Pred zmenou si odlož pôvodný súbor a YAML.
 5. Obnov stránku na každom zariadení. Na skúšobnom dashboarde vyber **Upraviť → Pridať kartu → Manuálne**. Každú ukážku vlož samostatne a uprav ID. Pri chybe „Custom element doesn't exist“ skontroluj zdroj a vyrovnávaciu pamäť prehliadača.
 
-Pri ručnej inštalácii ulož iba súbor `ha-edupage-karty.js` do priečinka `www` v konfigurácii HA a pridaj zdroj `/local/ha-edupage-karty.js?v=0.4.1` ako modul JavaScript. Vyber si jeden spôsob inštalácie. Pri návrate k staršej verzii obnov pôvodný súbor, zdroj a YAML a obnov stránku.
+Pri ručnej inštalácii ulož iba súbor `ha-edupage-karty.js` do priečinka `www` v konfigurácii HA a pridaj zdroj `/local/ha-edupage-karty.js?v=0.4.2` ako modul JavaScript. Vyber si jeden spôsob inštalácie. Pri návrate k staršej verzii obnov pôvodný súbor, zdroj a YAML a obnov stránku.
 
 
 ## Rozvrh
@@ -120,3 +120,22 @@ children:
 - Skontroluj dlhé zadanie, označenie a vrátenie úlohy na druhom zariadení. Porovnaj obe zobrazenia známok so školou.
 - Pri probléme otvor [hlásenie](https://github.com/marekbgtr/ha-edupage-karty/issues). Uveď verziu HA, integrácie, kariet, prehliadač, kroky, očakávaný a skutočný výsledok. Nahraď mená, školy, ID, fotky a školské údaje fiktívnymi hodnotami. Neposielaj heslá, tokeny ani kompletnú diagnostiku.
 - Vývojári môžu v testovacom prostredí spustiť `python -m pip install playwright`, `python -m playwright install chromium` a `python tests/preview.py`. Test vygeneruje náhľady do `docs` bez pripojenia k HA.
+
+## Voliteľné suplovanie na zajtra (experimentálne)
+
+Integrácia homeassistantedupage 0.12.2 sťahuje štandardným senzorom iba dnešok. Tento doplnok využíva jej existujúce prihlásenie a zámok na ďalšiu požiadavku každých 30 minút pre každú nastavenú školu. Používa interné rozhranie integrácie, ktoré sa môže pri aktualizácii zmeniť. Doplnok sa inštaluje a aktualizuje ručne, samostatne od karty HACS.
+
+1. Zálohuj konfiguráciu HA. Stiahni [ZIP senzora](optional/edupage-zajtra.zip?raw=1). Skopíruj z neho priečinok `edupage_zajtra` do existujúceho `custom_components` vedľa `homeassistantedupage`. Výsledkom má byť `custom_components/edupage_zajtra/manifest.json`.
+2. Do configuration.yaml vlož príklad s vlastným ID rozvrhu a triedou z EduPage. Ak už máš sekciu sensor, pridaj do nej len položku od pomlčky. Pri použití !include pridaj položku do príslušného súboru.
+
+```yaml
+sensor:
+  - platform: edupage_zajtra
+    name: Nina suplovanie zajtra
+    timetable: calendar.nina_zs_timetable
+    class_name: "4.A"
+```
+
+3. Skontroluj konfiguráciu a reštartuj HA. V Stavoch over ID senzora, atribút date a change_1_title. Ak sa EduPage načítalo neskôr, zavolaj homeassistant.update_entity pre nový senzor. Nula znamená, že zdroj nevrátil zodpovedajúce záznamy. Pri nedostupnosti alebo odlišnom označení triedy over zmeny priamo v škole.
+4. V karte rozvrhu pod príslušné dieťa k entity doplň `tomorrow_changes: sensor.nina_suplovanie_zajtra`. Pre samostatný senzor umeleckej školy slúži `zus_tomorrow_changes`. Panel nad rozvrhom zobrazí zmeny, ak zobrazené obdobie zahŕňa zajtrajšok. Časy ani mená v pôvodnom kalendári sa neprepisujú.
+5. Pre odinštalovanie odstráň tieto voľby a príslušné položky sensor, reštartuj HA a odstráň iba priečinok edupage_zajtra.
