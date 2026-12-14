@@ -1,6 +1,6 @@
 # EduPage karty pre Home Assistant
 
-**0.4.2 · verzia na testovanie** — slovenské karty pre rozvrh, domáce úlohy a známky. Používajú existujúce entity v Home Assistante. Do kariet nezadávaj prihlasovacie údaje. Všetky náhľady používajú fiktívne údaje.
+**0.4.3 · verzia na testovanie** — slovenské karty pre rozvrh, domáce úlohy a známky. Používajú existujúce entity v Home Assistante. Do kariet nezadávaj prihlasovacie údaje. Všetky náhľady používajú fiktívne údaje.
 
 ![Týždenný rozvrh s obedom a suplovaním](docs/rozvrh.png)
 
@@ -12,7 +12,7 @@
 4. V **Nastavenia → Ovládacie panely → ⋮ → Zdroje** over, že je modul JavaScript `/hacsfiles/ha-edupage-karty/ha-edupage-karty.js` načítaný iba raz. Ak zdroje nevidíš, zapni rozšírený režim v profile. Odstráň odkazy na staré samostatné moduly edupage-ulohy.js a edupage-rozvrh.js. Pred zmenou si odlož pôvodný súbor a YAML.
 5. Obnov stránku na každom zariadení. Na skúšobnom dashboarde vyber **Upraviť → Pridať kartu → Manuálne**. Každú ukážku vlož samostatne a uprav ID. Pri chybe „Custom element doesn't exist“ skontroluj zdroj a vyrovnávaciu pamäť prehliadača.
 
-Pri ručnej inštalácii ulož iba súbor `ha-edupage-karty.js` do priečinka `www` v konfigurácii HA a pridaj zdroj `/local/ha-edupage-karty.js?v=0.4.2` ako modul JavaScript. Vyber si jeden spôsob inštalácie. Pri návrate k staršej verzii obnov pôvodný súbor, zdroj a YAML a obnov stránku.
+Pri ručnej inštalácii ulož iba súbor `ha-edupage-karty.js` do priečinka `www` v konfigurácii HA a pridaj zdroj `/local/ha-edupage-karty.js?v=0.4.3` ako modul JavaScript. Vyber si jeden spôsob inštalácie. Pri návrate k staršej verzii obnov pôvodný súbor, zdroj a YAML a obnov stránku.
 
 
 ## Rozvrh
@@ -54,7 +54,13 @@ Pri kalendári úloh s koncovkou `_assignments_and_exams` sa automaticky použij
 V týždni hlavička ukazuje obed pre dátum vybraný navigáciou alebo automatikou. Ťuknutím na deň či hodinu zmeníš zobrazený obed v príslušnej tabuľke. V dennom pohľade sa zobrazuje obed vybraného dňa. Položky Lunch a Obed sa čítajú z kalendára, karta nič neobjednáva.
 Pri šírke obrazovky nad 680 CSS pixelov sa tabuľka prispôsobí šírke karty. Na telefóne zostáva možnosť vodorovného posunu.
 
+## Dvojhodiny v ZŠ
+
+Dve samostatné udalosti s rovnakým názvom zostanú samostatné. Pri jednej dlhej udalosti bez prekrytia s inou hodinou ZŠ karta hľadá v načítanom rozvrhu zhodný začiatok a koniec dvojice rovnako dlhých hodín z iného dňa. Ak ich nenájde, predpokladá dve 45-minútové hodiny. Rozdelí ich iba pri prestávke 5 až 30 minút. Časy sú odvodené, kalendár zostáva nezmenený. Ak škola posiela aj iné dlhé bloky, automatiku vypneš cez `lesson_minutes: false`. Vlastnú dĺžku nastav napríklad cez `lesson_minutes: 40` na karte alebo pri dieťati. Chýbajúcu udalosť po jednej bežnej hodine karta nedopĺňa.
+
 ## Suplovanie a krúžky
+
+Ťuknutím na šípku pri počte zmien rozbalíš podrobnosti. Panel je po načítaní karty zbalený. Každé dieťa má svoj panel.
 
 Pri `calendar.ziak_zs_timetable` karta hľadá `sensor.ziak_zs_timetable_changes`. Rovnako postupuje pre ZUŠ. Zmeny zobrazí nad rozvrhom pre dátum zo senzora, aj keď hodina z tabuľky zmizla. Integrácia 0.12.2 uvádza dnešný dátum. Nejde o predpoveď suplovania na celý týždeň. Chýbajúci panel nemusí znamenať, že sa vyučovanie nemení.
 

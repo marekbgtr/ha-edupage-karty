@@ -23,6 +23,9 @@ with sync_playwright() as pw:
  let day='2026-10-0'+(5+j),time=String(n+8).padStart(2,'0');
  events[p.entity].push({start:day+'T'+time+':00:00',end:day+'T'+time+':45:00',summary:n===5?(j?'VYV':'Krúžok'):names[(j+n+i)%5],location:'Učebňa 12',description:'Room: Učebňa 12\\nTeacher(s): Demo'})
  }
+ // One merged double lesson and two separate lessons of the same subject.
+ events[p.entity][6].summary=events[p.entity][7].summary='SJL';
+ if(!i){events[p.entity][6].end=events[p.entity][7].end;events[p.entity].splice(7,1)}
  events[p.homework]=['Matematika','Slovenský jazyk','Anglický jazyk'].map((sub,j)=>({start:'2026-10-0'+(6+j),summary:(j===2?'[Exam] ':'[Homework] ')+sub+': '+['Narysuj štvorec so stranou 4 cm.','Prečítaj si príbeh na strane 18.','Zopakuj si názvy dní v týždni.'][j]}))
  events['calendar.d'+i+'_canteen']=[{start:'2026-10-05',summary:'Lunch',description:'Zeleninová polievka\\nPečené kura s ryžou a šalátom\\nJablko'}]
  });
@@ -38,6 +41,12 @@ with sync_playwright() as pw:
    assert page.get_by_text('Šach',exact=True).count()==2
    assert 'Nesprávna' not in page.locator('main').first.inner_text()
    assert page.get_by_text('Suplovanie a zmeny rozvrhu').count()==2
+   assert page.locator('.changes[open]').count()==0
+   page.locator('.changes summary').first.click()
+   assert page.locator('.changes[open]').count()==1
+   for table in page.locator('table').all():
+    buttons=table.locator('tbody tr').nth(1).locator('td button')
+    assert [buttons.nth(j).get_attribute('title') for j in (0,1)]==['SJL 08:00 – 08:45','SJL 09:00 – 09:45']
    assert page.locator('.meal span').first.evaluate('e=>e.offsetLeft>e.previousElementSibling.offsetLeft')
   if t=='znamky':
    assert page.locator('summary').count()==8

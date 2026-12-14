@@ -1,4 +1,4 @@
-// EduPage karty 0.4.2
+// EduPage karty 0.4.3
 (function(){
 'use strict';
 if(customElements.get('edupage-rozvrh'))return;
@@ -29,6 +29,31 @@ function lesson(e){
  let start=new Date(e.start),end=new Date(e.end),s=e.summary||'Vyučovanie',all=e.start.length===10;
  let cancel=/^\[(cancell?ed|zrušené|odpadá)\]/i.test(s),sub=/^\[(substitution|substituted|suplovanie)\]/i.test(s);
  return Object.assign(lessonInfo(e),{start:+start,end:+end,date:all?e.start:day(start),time:all?'Celý deň':clock(start)+' – '+clock(end),name:cancel||sub?s.replace(/^\[[^\]]+\]\s*/, ''):s,cancel:cancel,sub:sub,all:all});
+}
+// A merged school event has only one start, so give each period its own slot.
+function splitPeriods(rows,minutes){
+ if(minutes===false)return rows;
+ const school=rows.filter(x=>x.source==='ZŠ'&&!x.all);
+ const parts=[];
+ function part(x,start,end){
+  return Object.assign({},x,{start,end,time:clock(new Date(start))+' – '+clock(new Date(end))});
+ }
+ for(const x of rows){
+  const length=(x.end-x.start)/60000;
+  if(x.source!=='ZŠ'||x.all||length<65||length>150){parts.push(x);continue}
+  const overlaps=school.some(y=>y!==x&&y.start<x.end&&y.end>x.start);
+  if(overlaps){parts.push(x);continue}
+  let size=Number(minutes||45);
+  if(!minutes){
+   const singles=school.filter(y=>y.date!==x.date&&(y.end-y.start)>=30*60000&&(y.end-y.start)<=60*60000);
+   const pair=singles.find(y=>y.time.slice(0,5)===x.time.slice(0,5)&&singles.some(z=>z.date===y.date&&z.time.slice(-5)===x.time.slice(-5)&&z.end-z.start===y.end-y.start&&z.start>y.end&&z.start-y.end<=30*60000));
+   if(pair)size=(pair.end-pair.start)/60000;
+  }
+  const gap=length-2*size;
+  if(!Number.isFinite(size)||size<30||size>60||gap<5||gap>30){parts.push(x);continue}
+  parts.push(part(x,x.start,x.start+size*60000),part(x,x.end-size*60000,x.end))
+ }
+ return parts
 }
 function monday(d){return plus(d,-((new Date(d+'T12:00:00').getDay()+6)%7))}
 function shortDate(d){return Number(d.slice(8))+'. '+Number(d.slice(5,7))+'.'}
@@ -75,7 +100,7 @@ form{display:flex;flex-wrap:wrap;align-items:end}label{display:block;margin:6px}
 
 :host{display:block;color:#f2f5f7;font:16px Arial,sans-serif}*{box-sizing:border-box}
 .week{display:block}.week section{padding:8px 4px}.week section+section{margin:10px 0 0}.week header{padding:6px 12px;margin-bottom:5px;border-radius:13px}.week img{width:38px;height:38px;border-radius:10px}.week h2{display:inline;font-size:19px;margin-right:12px}.week header small{font-size:13px}
-.week section,.wrap,table{max-width:100%;min-width:0}.wrap{overflow-x:auto}th button{margin:0;padding:0;min-width:0;width:100%;color:var(--tone);background:transparent;border:0}th,td,td button{word-break:normal;overflow-wrap:break-word;word-wrap:break-word}header>div{min-width:0}.meal{display:flex;align-items:flex-start;font-size:14px;line-height:1.35;color:#e2eef3;overflow-wrap:break-word;white-space:pre-line;margin-left:auto;padding-left:14px;flex:1;min-width:0}.meal strong{flex:none;color:var(--tone);margin-right:10px;white-space:nowrap}.meal span{flex:1;min-width:0;word-break:break-word}.changes{background:#392f20;color:#ffdc94;border-radius:12px;padding:10px 14px;margin:6px 0;font-size:14px;line-height:1.55}.changes div{white-space:pre-wrap}.compact td button{font-size:14px;word-break:normal;overflow-wrap:break-word}.compact th{font-size:12px;padding:1px}
+.week section,.wrap,table{max-width:100%;min-width:0}.wrap{overflow-x:auto}th button{margin:0;padding:0;min-width:0;width:100%;color:var(--tone);background:transparent;border:0}th,td,td button{word-break:normal;overflow-wrap:break-word;word-wrap:break-word}header>div{min-width:0}.meal{display:flex;align-items:flex-start;font-size:14px;line-height:1.35;color:#e2eef3;overflow-wrap:break-word;white-space:pre-line;margin-left:auto;padding-left:14px;flex:1;min-width:0}.meal strong{flex:none;color:var(--tone);margin-right:10px;white-space:nowrap}.meal span{flex:1;min-width:0;word-break:break-word}.changes{background:#392f20;color:#ffdc94;border-radius:12px;padding:10px 14px;margin:6px 0;font-size:14px;line-height:1.55}.changes summary{color:inherit;font-weight:bold;cursor:pointer}.changes div{white-space:pre-wrap}.compact td button{font-size:14px;word-break:normal;overflow-wrap:break-word}.compact th{font-size:12px;padding:1px}
 @media(min-width:681px){.week .wrap{overflow:visible}.week table{width:100%;min-width:0}.week th{overflow-wrap:break-word}.week section{width:100%}}
 @media(max-width:680px){.week table{min-width:var(--phone-width)}header{flex-wrap:wrap}.meal{flex:0 0 100%;padding:6px 0 0}}table{width:100%;border-spacing:2px;table-layout:fixed}th{color:#b4cad3;font-size:13px;padding:3px}th:first-child{width:46px;color:var(--tone)}th small{display:block;font-size:11px}td{background:#172125;border-radius:8px;text-align:center;padding:0}td button{width:100%;min-width:0;margin:0;padding:4px 1px;border-radius:8px;min-height:41px;overflow-wrap:anywhere;word-break:break-word;background:#222f35;border-color:#35474f;font-size:16px}
 td span{display:block;font-size:11px;color:#ffaf94}.badge{color:#ffd47c}.today th{background:#21404a;border-radius:8px}.week .cancel{color:#ffb5af}.week .now{box-shadow:inset 0 0 0 2px #64cfa4}.detail{padding:12px;background:#1c292f;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}.detail button{float:right}.detail small{display:block}.task{color:#ffdc94;white-space:pre-wrap;overflow-wrap:anywhere}.week details{margin:3px 0;font-size:12px}.week summary{padding:2px}
@@ -126,7 +151,7 @@ function displayLesson(x,p,c){
  return x
 }
 class Rozvrh extends HTMLElement{
- constructor(){super();this.r=this.attachShadow({mode:'open'});this.seq=0;this.manual=null;this.sel={};this.rows=[]}
+ constructor(){super();this.r=this.attachShadow({mode:'open'});this.seq=0;this.manual=null;this.sel={};this.openChanges=new Set();this.rows=[]}
  setConfig(c){this.c=c;this.week=c.view!=="day";this.meals=[];this.hw=[];this.kids=c.children||[];if(!this.kids.length)throw Error('Doplň children');this.fail=[];this.rows=[];this.stamp='';this.reload()}
  getCardSize(){return 9}
  set hass(h){this.h=h;if(this.c&&this.isConnected){let sig=this.kids.map(p=>this.id(p)).join('|');if(sig!==this.sig||!this.base)this.reload();else if(this.date){let changes=this.kids.map(p=>[p.changes,p.zus_changes,p.tomorrow_changes,p.zus_tomorrow_changes,this.id(p),p.zus].map(k=>{let st=h.states[String(k).replace(/^calendar\./,'sensor.').replace(/_timetable$/,'_timetable_changes')];return st&&st.last_updated}));let key=JSON.stringify(changes);if(key!==this.changeKey){this.changeKey=key;this.draw()}}}}
@@ -153,7 +178,7 @@ class Rozvrh extends HTMLElement{
  if(!values){failed.push(id);return}
  values.forEach(v=>{v.source=source;(fn===lesson?lessons:tasks).push(v)})
  }));
- return {menu:await menu,lessons:lessons.sort((a,b)=>a.start-b.start||a.source.localeCompare(b.source)),tasks:tasks,failed:failed}
+ return {menu:await menu,lessons:splitPeriods(lessons,p.lesson_minutes===undefined?this.c.lesson_minutes:p.lesson_minutes).sort((a,b)=>a.start-b.start||a.source.localeCompare(b.source)),tasks:tasks,failed:failed}
  }));
  if(token!==this.seq)return;this.meals=out.map(x=>x.menu);this.rows=out.map(x=>x.lessons);this.hw=out.map(x=>x.tasks);this.fail=out.map(x=>x.failed);this.draw()
  }
@@ -204,7 +229,13 @@ class Rozvrh extends HTMLElement{
  if(!p.entity){let det=el(s,'details');det.open=!id||rows===false;el(det,'summary',id?'Kalendár rozvrhu':'Vyber kalendár rozvrhu');let pick=el(det,'select');pick.setAttribute('aria-label',p.name+' – kalendár');el(pick,'option','Vyber rozvrh').value='';
  Object.keys(this.h.states).filter(k=>k.indexOf('calendar.')===0).sort().forEach(k=>{let o=el(pick,'option',k+' · '+(this.h.states[k].attributes.friendly_name||''));o.value=k});pick.value=id;
  pick.onchange=()=>{this.sel[p.name]=pick.value;try{localStorage.setItem(this.key(p),pick.value)}catch(e){}this.reload()};if(id)el(det,'p',id)}
- if(changes[i].length){let panel=el(s,'div',null,'changes');el(panel,'strong','Suplovanie a zmeny rozvrhu');changes[i].forEach(t=>el(panel,'div',t))}
+ if(changes[i].length){
+  const panel=el(s,'details',null,'changes'),key=i+'|'+id;
+  el(panel,'summary','Suplovanie a zmeny rozvrhu ('+changes[i].length+')');
+  panel.open=this.openChanges.has(key);
+  panel.ontoggle=()=>{if(panel.isConnected){if(panel.open)this.openChanges.add(key);else this.openChanges.delete(key)}};
+  changes[i].forEach(t=>el(panel,'div',t))
+ }
  if(this.fail[i])this.fail[i].forEach(k=>el(s,'p','Nedostupný kalendár · '+k));
  if(p.clubs&&this.c.allow_add)this.addClub(s,p,d);
  if(!id&&!p.zus&&!p.clubs)return;
