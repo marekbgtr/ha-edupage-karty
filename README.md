@@ -1,6 +1,6 @@
 # EduPage karty pre Home Assistant
 
-**0.4.3 · verzia na testovanie** — slovenské karty pre rozvrh, domáce úlohy a známky. Používajú existujúce entity v Home Assistante. Do kariet nezadávaj prihlasovacie údaje. Všetky náhľady používajú fiktívne údaje.
+**0.4.4 · verzia na testovanie** — slovenské karty pre rozvrh, domáce úlohy a známky. Používajú existujúce entity v Home Assistante. Do kariet nezadávaj prihlasovacie údaje. Všetky náhľady používajú fiktívne údaje.
 
 ![Týždenný rozvrh s obedom a suplovaním](docs/rozvrh.png)
 
@@ -145,3 +145,10 @@ sensor:
 3. Skontroluj konfiguráciu a reštartuj HA. V Stavoch over ID senzora, atribút date a change_1_title. Ak sa EduPage načítalo neskôr, zavolaj homeassistant.update_entity pre nový senzor. Nula znamená, že zdroj nevrátil zodpovedajúce záznamy. Pri nedostupnosti alebo odlišnom označení triedy over zmeny priamo v škole.
 4. V karte rozvrhu pod príslušné dieťa k entity doplň `tomorrow_changes: sensor.nina_suplovanie_zajtra`. Pre samostatný senzor umeleckej školy slúži `zus_tomorrow_changes`. Panel nad rozvrhom zobrazí zmeny, ak zobrazené obdobie zahŕňa zajtrajšok. Časy ani mená v pôvodnom kalendári sa neprepisujú.
 5. Pre odinštalovanie odstráň tieto voľby a príslušné položky sensor, reštartuj HA a odstráň iba priečinok edupage_zajtra.
+
+
+## História rozvrhu a ďalšie zadania
+
+Od verzie 0.4.4 si karta v prehliadači pamätá načítané hodiny ZŠ a ZUŠ podľa používateľa HA a kalendára. Ak pre minulý deň kalendár nevráti žiadne hodiny, karta použije posledný uložený rozvrh až 30 dní spätne. Môže ísť aj o pôvodne plánované hodiny. Dnešok a budúce dni sa zobrazujú iba zo živých údajov. Vymazaním údajov stránky sa história stratí.
+
+„Ďalšie zadania“ sú úlohy a písomky zo zobrazeného obdobia bez zodpovedajúcej nezrušenej hodiny podľa školy, dátumu a predmetu. Zoznam slúži na čítanie.
