@@ -1,4 +1,4 @@
-// EduPage karty 0.4.3
+// EduPage karty 0.4.4
 (function(){
 'use strict';
 if(customElements.get('edupage-rozvrh'))return;
@@ -9,6 +9,37 @@ function plus(s,n){let d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return
 function clock(d){return pad(d.getHours())+':'+pad(d.getMinutes())}
 function label(s){let d=new Date(s+'T12:00:00');return names[d.getDay()]+' '+d.getDate()+'. '+(d.getMonth()+1)+'.'}
 function el(parent,tag,text,cls){let n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;parent.appendChild(n);return n}
+// Keep independent snapshots of school days before splitting double lessons.
+function withHistory(user,id,live,from,until,today){
+ const key='edupage:history:1:'+user+':'+id;
+ let cache={},raw;
+ try{
+  raw=localStorage.getItem(key);
+  const old=JSON.parse(raw);
+  if(old&&typeof old==='object'&&!Array.isArray(old))cache=old;
+ }catch(e){}
+ const oldest=plus(today,-30),latest=plus(today,21);
+ Object.keys(cache).forEach(d=>{
+  if(d<oldest||d>latest||!Array.isArray(cache[d]))delete cache[d];
+ });
+ const result=live.slice(),days=new Map();
+ live.forEach(row=>{
+  if(row.date<from||row.date>=until||row.date<oldest||row.date>latest)return;
+  if(!days.has(row.date))days.set(row.date,[]);
+  days.get(row.date).push(row);
+ });
+ days.forEach((rows,date)=>{cache[date]=rows});
+ Object.keys(cache).forEach(d=>{
+  if(d>=from&&d<until&&d<today&&!days.has(d)){
+   cache[d].forEach(row=>{if(row&&row.date===d&&typeof row.name==='string'&&typeof row.time==='string')result.push(row)});
+  }
+ });
+ try{
+  const json=JSON.stringify(cache);
+  if(json!==raw)localStorage.setItem(key,json);
+ }catch(e){}
+ return result;
+}
 function lessonInfo(e){
  const rooms=[],lines=[];
  function room(v){v=v.trim();if(v&&!rooms.some(r=>norm(r)===norm(v)))rooms.push(v)}
@@ -175,7 +206,11 @@ class Rozvrh extends HTMLElement{
  await Promise.all(sources.map(async pair=>{
  let [id,source,fn]=pair;if(!id||seen.has(id))return;seen.add(id);
  let values=await read(id,fn);
- if(!values){failed.push(id);return}
+ if(!values)failed.push(id);
+ if(fn===lesson&&source!=='Krúžok'&&token===this.seq&&this.h.user){
+  values=withHistory(this.h.user.id,id,values||[],from,until,base);
+ }
+ if(!values)return;
  values.forEach(v=>{v.source=source;(fn===lesson?lessons:tasks).push(v)})
  }));
  return {menu:await menu,lessons:splitPeriods(lessons,p.lesson_minutes===undefined?this.c.lesson_minutes:p.lesson_minutes).sort((a,b)=>a.start-b.start||a.source.localeCompare(b.source)),tasks:tasks,failed:failed}
